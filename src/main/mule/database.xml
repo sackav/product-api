@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="580002b1-dd08-453f-8923-c673387549b3" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="49dea9d7-6922-4696-a461-1301a3f8ee62" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="root" database="employee" />
+	</db:config>
+	<flow name="databaseFlow" doc:id="69299c83-3e6c-4426-beb7-9e313b28fbf9" >
+		<http:listener doc:name="Listener" doc:id="a8555b54-d86d-4e64-bde3-4a220eeb65b1" path="/demo" config-ref="HTTP_Listener_config"/>
+		<logger level="INFO" doc:name="Logger" doc:id="e43cc8a7-f425-44b0-8da7-5f091be673e2" message="The Flow Has Started"/>
+		<db:select doc:id="6915f689-a91d-4ed9-83ef-abf181c20534" config-ref="Database_Config">
+			<db:sql ><![CDATA[select * from empdetails where empid =:empid]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+	empid: attributes.queryParams.empid
+}]]]></db:input-parameters>
+		</db:select>
+		<ee:transform doc:name="Transform Message" doc:id="3c6c989b-cbe9-4b64-8f5e-72bb026f8a6d" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<choice doc:name="Choice" doc:id="b736da61-ecfa-43f9-95aa-ad18bb7ef83f" >
+			<when expression="#[sizeOf(payload) &gt;= 1]">
+				<ee:transform doc:name="Transform Message" doc:id="93c05d92-31f4-45db-89be-ae0e697f545e" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload map (item) ->{
+	employeeId: item.empid,
+	employeename: ((item.FirstName as String default " ") ++ " " ++ (item.LastName as String default " ")),
+	employeeCity: item.City
+	
+	}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</when>
+			<otherwise >
+				<ee:transform doc:name="Transform Message" doc:id="1ad51217-c95e-456d-97d6-df89cab558fb" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	status: 404,
+	message: "Data not found"
+}]]></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+			</otherwise>
+		</choice>
+		<logger level="INFO" doc:name="Logger" doc:id="466b0f7f-10c9-4c23-a191-66c243dc3837" message="The Flow Has Ended"/>
+	</flow>
+</mule>

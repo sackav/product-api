@@ -1,0 +1,5 @@
+{
+	queryParams:{
+		empid: -1
+	}
+}
